@@ -1,0 +1,54 @@
+{
+  "wordPairs": [
+    {
+      "citizen": "perro",
+      "undercover": "gato",
+      "category": "mascotas"
+    },
+    {
+      "citizen": "café",
+      "undercover": "té",
+      "category": "bebidas calientes"
+    },
+    {
+      "citizen": "sol",
+      "undercover": "luna",
+      "category": "astros"
+    },
+    {
+      "citizen": "mar",
+      "undercover": "río",
+      "category": "agua"
+    },
+    {
+      "citizen": "árbol",
+      "undercover": "flor",
+      "category": "plantas"
+    },
+    {
+      "citizen": "coche",
+      "undercover": "moto",
+      "category": "vehículos"
+    },
+    {
+      "citizen": "libro",
+      "undercover": "revista",
+      "category": "lectura"
+    },
+    {
+      "citizen": "pizza",
+      "undercover": "hamburguesa",
+      "category": "comida rápida"
+    },
+    {
+      "citizen": "teléfono",
+      "undercover": "tablet",
+      "category": "tecnología"
+    },
+    {
+      "citizen": "playa",
+      "undercover": "montaña",
+      "category": "naturaleza"
+    }
+  ]
+}
