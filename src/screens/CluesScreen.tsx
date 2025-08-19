@@ -1,18 +1,106 @@
-import React from 'react';
-import type { Player } from '../types/game';
+import React, { useEffect, useMemo, useState } from "react";
+import { getSocket } from "../services/socket";
 
-interface CluesScreenProps {
-  players: Player[];
-  currentRound: number;
-  onStartVoting: () => void;
+interface PlayerOrder {
+  playerId: string;
+  playerName: string;
+  order: number;
+  role: string;
 }
 
-const CluesScreen: React.FC<CluesScreenProps> = ({
-  players,
-  currentRound,
-  onStartVoting,
-}) => {
-  const alivePlayers = players.filter(p => p.isAlive);
+interface CluesScreenProps {
+  onNextPhase: () => void;
+}
+
+const CluesScreen: React.FC<CluesScreenProps> = ({ onNextPhase }) => {
+  const socket = useMemo(() => getSocket(), []);
+  const [playerOrder, setPlayerOrder] = useState<PlayerOrder[]>([]);
+  const [currentTurn, setCurrentTurn] = useState(1);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const currentPlayer = playerOrder.find((p) => p.order === currentTurn);
+  const isLastTurn = currentTurn === playerOrder.length;
+  const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
+  const [isHost, setIsHost] = useState(false);
+
+  useEffect(() => {
+    console.log("🚀 CluesScreen: Componente montado, configurando listeners");
+
+    const onYouAre = (payload: any) => {
+      console.log("🔑 CluesScreen: Identidad recibida:", payload);
+      setMyPlayerId(payload?.playerId || null);
+      setIsHost(!!payload?.isHost);
+    };
+
+    const onRoundStarted = (payload: any) => {
+      console.log("🎯 CluesScreen: Ronda iniciada recibida:", payload);
+      if (payload.playerOrder) {
+        console.log(
+          "🎯 CluesScreen: playerOrder encontrado, actualizando estado"
+        );
+        setPlayerOrder(payload.playerOrder);
+        setCurrentTurn(1);
+        setIsLoading(false);
+      } else {
+        console.log("❌ CluesScreen: playerOrder NO encontrado en payload");
+      }
+    };
+
+    const onTurnChanged = (payload: any) => {
+      console.log("🔄 CluesScreen: Turno cambiado:", payload);
+      if (payload.newTurn) {
+        setCurrentTurn(payload.newTurn);
+      }
+    };
+
+    const onPhaseChanged = (payload: any) => {
+      console.log("📡 CluesScreen: Fase cambiada:", payload);
+      if (payload.newPhase === "voting") {
+        onNextPhase();
+      }
+    };
+
+    const onError = (payload: any) => {
+      console.error("Error en pistas:", payload);
+    };
+
+    socket.on("server:you_are", onYouAre);
+    socket.on("server:round_started", onRoundStarted);
+    socket.on("server:turn_changed", onTurnChanged);
+    socket.on("server:phase_changed", onPhaseChanged);
+    socket.on("server:error", onError);
+
+    // Al montar, solicitar información de la ronda actual
+    console.log("🚀 CluesScreen: Solicitando información de la ronda...");
+    socket.emit("player:request_round_info");
+
+    return () => {
+      socket.off("server:you_are", onYouAre);
+      socket.off("server:round_started", onRoundStarted);
+      socket.off("server:turn_changed", onTurnChanged);
+      socket.off("server:phase_changed", onPhaseChanged);
+      socket.off("server:error", onError);
+    };
+  }, [socket]);
+
+  const handleNextTurn = () => {
+    // Emitir evento al servidor para cambiar turno
+    socket.emit("player:next_turn");
+  };
+
+  // Verificar si el jugador actual puede pasar al siguiente turno
+  const canAdvanceTurn = currentPlayer && myPlayerId === currentPlayer.playerId;
+
+  if (isLoading || playerOrder.length === 0) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-8 flex items-center justify-center">
+        <div className="text-center text-white">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto mb-4"></div>
+          <p className="text-xl">Preparando orden de pistas...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-8">
@@ -20,85 +108,97 @@ const CluesScreen: React.FC<CluesScreenProps> = ({
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-white mb-2">
-            Ronda {currentRound}: Fase de Pistas
+            Ronda de Pistas
           </h1>
           <p className="text-gray-300">
-            Cada jugador da una pista sobre su palabra
+            Turno {currentTurn} de {playerOrder.length}
           </p>
         </div>
 
-        {/* Información de la ronda */}
-        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 shadow-xl mb-8">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold text-white mb-4">
-              Instrucciones para esta ronda:
-            </h2>
-            <div className="space-y-3 text-gray-300 text-lg">
-              <p>• Los jugadores se turnan para dar pistas</p>
-              <p>• Las pistas deben ser sobre la palabra asignada</p>
-              <p>• Los undercovers deben ser sutiles para no ser descubiertos</p>
-              <p>• Mr. White debe improvisar sin conocer la palabra</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Lista de jugadores vivos */}
-        <div className="mb-8">
-          <h3 className="text-xl font-semibold text-white mb-4 text-center">
-            Jugadores en esta ronda ({alivePlayers.length})
-          </h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {alivePlayers.map((player) => (
+        {/* Orden de jugadores */}
+        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-8 shadow-xl mb-8">
+          <h2 className="text-2xl font-bold text-white mb-6 text-center">
+            Orden de las Pistas
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {playerOrder.map((player) => (
               <div
-                key={player.id}
-                className="bg-white/10 backdrop-blur-md border border-white/20 rounded-lg p-4 text-center"
+                key={player.playerId}
+                className={`p-4 rounded-lg border-2 transition-all duration-200 ${
+                  player.order === currentTurn
+                    ? "border-blue-400 bg-blue-600/20"
+                    : player.order < currentTurn
+                    ? "border-green-400 bg-green-600/20"
+                    : "border-gray-600 bg-gray-600/20"
+                }`}
               >
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full mx-auto mb-3 flex items-center justify-center text-xl font-bold text-white">
-                  {player.id}
-                </div>
-                <div className="text-white font-semibold mb-1">
-                  {player.name}
-                </div>
-                <div className="text-xs text-gray-400">
-                  {player.role === 'citizen' && 'Ciudadano'}
-                  {player.role === 'undercover' && 'Undercover'}
-                  {player.role === 'mrWhite' && 'Mr. White'}
+                <div className="text-center">
+                  <div
+                    className={`w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center text-lg font-bold ${
+                      player.order === currentTurn
+                        ? "bg-blue-600 text-white"
+                        : player.order < currentTurn
+                        ? "bg-green-600 text-white"
+                        : "bg-gray-600 text-gray-300"
+                    }`}
+                  >
+                    {player.order}
+                  </div>
+                  <div className="text-sm font-semibold text-white mb-1">
+                    {player.playerName}
+                  </div>
+                  <div className="text-xs text-gray-400">
+                    {player.order === currentTurn
+                      ? "En turno"
+                      : player.order < currentTurn
+                      ? "Completado"
+                      : "Pendiente"}
+                  </div>
                 </div>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Nota sobre pistas */}
-        <div className="bg-blue-600/20 border border-blue-400/30 rounded-lg p-6 mb-8">
-          <div className="text-center">
-            <h3 className="text-xl font-bold text-blue-400 mb-2">
-              💡 Sobre las pistas:
+        {/* Turno actual */}
+        {currentPlayer && (
+          <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-8 shadow-xl mb-8 text-center">
+            <h3 className="text-2xl font-bold text-white mb-4">
+              Turno de {currentPlayer.playerName}
             </h3>
-            <p className="text-blue-200">
-              En esta versión MVP, las pistas se dan de viva voz. 
-              Los jugadores se turnan para hablar y dar pistas sobre su palabra.
-              El anfitrión puede controlar el flujo de la conversación.
+            <p className="text-gray-300 mb-6">
+              Pasa el dispositivo a {currentPlayer.playerName} para que dé su
+              pista
             </p>
+
+            {canAdvanceTurn ? (
+              <button
+                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-lg transition-all duration-200"
+                onClick={handleNextTurn}
+              >
+                {isLastTurn ? "🚀 Comenzar Votación" : "→ Siguiente Turno"}
+              </button>
+            ) : (
+              <div className="text-gray-400">
+                {isLastTurn ? (
+                  <p>Esperando a que el host inicie la votación...</p>
+                ) : (
+                  <p>
+                    Esperando a que {currentPlayer.playerName} complete su
+                    turno...
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!canAdvanceTurn && isHost && !isLastTurn && (
+              <p className="text-yellow-300 text-sm mt-3">
+                Como host, puedes pasar al siguiente turno cuando{" "}
+                {currentPlayer.playerName} termine
+              </p>
+            )}
           </div>
-        </div>
-
-        {/* Botón para continuar */}
-        <div className="text-center">
-          <button
-            onClick={onStartVoting}
-            className="bg-red-600 hover:bg-red-700 text-white font-semibold py-4 px-8 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg hover:shadow-xl text-xl"
-          >
-            🗳️ Comenzar Votación
-          </button>
-        </div>
-
-        {/* Información adicional */}
-        <div className="mt-8 text-center text-gray-400 text-sm">
-          <p>
-            En la FASE 2 se implementará el sistema completo de pistas con WebSockets
-          </p>
-        </div>
+        )}
       </div>
     </div>
   );

@@ -6,10 +6,14 @@ import WordDistributionScreen from "./screens/WordDistributionScreen";
 import CluesScreen from "./screens/CluesScreen";
 import VotingScreen from "./screens/VotingScreen";
 import GameOverScreen from "./screens/GameOverScreen";
+import LobbyScreen from "./screens/LobbyScreen";
+import RoomWaitingScreen from "./screens/RoomWaitingScreen";
 import "./index.css";
 
 type GameScreen =
   | "home"
+  | "lobby"
+  | "roomWaiting"
   | "setup"
   | "wordDistribution"
   | "clues"
@@ -18,28 +22,40 @@ type GameScreen =
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState<GameScreen>("home");
+  const [roomCode, setRoomCode] = useState<string>("");
   const {
     gameState,
     gameConfig,
     startGame,
-    markWordSeen,
     eliminatePlayer,
     resetGame,
     updateConfig,
   } = useGame();
 
   const handleStartGame = () => {
-    setCurrentScreen("setup");
+    setCurrentScreen("lobby");
   };
 
   const handleShowRules = () => {
-    // TODO: Implementar pantalla de reglas en FASE 2
     alert("Las reglas se implementarán en la FASE 2");
   };
 
   const handleShowSettings = () => {
-    // TODO: Implementar pantalla de ajustes en FASE 2
     alert("Los ajustes se implementarán en la FASE 2");
+  };
+
+  const handleRoomCreated = (code: string) => {
+    console.log("App: handleRoomCreated llamado con código:", code);
+    setRoomCode(code);
+    console.log("App: roomCode establecido, cambiando a roomWaiting");
+    setCurrentScreen("roomWaiting");
+    console.log("App: currentScreen cambiado a roomWaiting");
+  };
+
+  const handleJoinSuccess = (code: string) => {
+    console.log("App: handleJoinSuccess con código:", code);
+    setRoomCode(code);
+    setCurrentScreen("roomWaiting");
   };
 
   const handleSetupComplete = () => {
@@ -52,28 +68,22 @@ function App() {
     resetGame();
   };
 
-  const handleWordDistributionComplete = () => {
-    setCurrentScreen("clues");
-  };
-
-  const handleCluesComplete = () => {
-    setCurrentScreen("voting");
+  const handleBackToLobby = () => {
+    setCurrentScreen("lobby");
+    setRoomCode("");
   };
 
   const handleVotingComplete = (playerId: number) => {
     eliminatePlayer(playerId);
 
-    // Verificar si el juego ha terminado
     if (gameState.winner) {
       setCurrentScreen("gameOver");
     } else {
-      // Continuar con la siguiente ronda
       setCurrentScreen("clues");
     }
   };
 
   const handlePlayAgain = () => {
-    // Reiniciar con la misma configuración
     startGame();
     setCurrentScreen("wordDistribution");
   };
@@ -93,7 +103,22 @@ function App() {
             onShowSettings={handleShowSettings}
           />
         );
-
+      case "lobby":
+        return (
+          <LobbyScreen
+            onBack={() => setCurrentScreen("home")}
+            onRoomCreated={handleRoomCreated}
+            onJoinSuccess={handleJoinSuccess}
+          />
+        );
+      case "roomWaiting":
+        return (
+          <RoomWaitingScreen
+            roomCode={roomCode}
+            onBack={handleBackToLobby}
+            onGameStarted={() => setCurrentScreen("wordDistribution")}
+          />
+        );
       case "setup":
         return (
           <GameSetupScreen
@@ -103,26 +128,14 @@ function App() {
             onBack={handleBackToHome}
           />
         );
-
       case "wordDistribution":
         return (
           <WordDistributionScreen
-            players={gameState.players}
-            wordPair={gameState.selectedWordPair!}
-            onWordSeen={markWordSeen}
-            onStartClues={handleWordDistributionComplete}
+            onNextPhase={() => setCurrentScreen("clues")}
           />
         );
-
       case "clues":
-        return (
-          <CluesScreen
-            players={gameState.players}
-            currentRound={gameState.currentRound}
-            onStartVoting={handleCluesComplete}
-          />
-        );
-
+        return <CluesScreen onNextPhase={() => setCurrentScreen("voting")} />;
       case "voting":
         return (
           <VotingScreen
@@ -131,7 +144,6 @@ function App() {
             onEliminatePlayer={handleVotingComplete}
           />
         );
-
       case "gameOver":
         return (
           <GameOverScreen
@@ -142,7 +154,6 @@ function App() {
             onNewGame={handleNewGame}
           />
         );
-
       default:
         return (
           <HomeScreen

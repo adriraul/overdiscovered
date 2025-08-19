@@ -1,197 +1,153 @@
-import React, { useState } from "react";
-import type { Player, WordPair } from "../types/game";
+import React, { useEffect, useMemo, useState } from "react";
+import { getSocket } from "../services/socket";
 
 interface WordDistributionScreenProps {
-  players: Player[];
-  wordPair: WordPair;
-  onWordSeen: (playerId: number) => void;
-  onStartClues: () => void;
+  onNextPhase: () => void;
 }
 
 const WordDistributionScreen: React.FC<WordDistributionScreenProps> = ({
-  players,
-  onWordSeen,
-  onStartClues,
+  onNextPhase,
 }) => {
-  const [currentPlayerIndex, setCurrentPlayerIndex] = useState(0);
-  const [showWord, setShowWord] = useState(false);
-  const [wordSeenCount, setWordSeenCount] = useState(0);
+  const socket = useMemo(() => getSocket(), []);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isHost, setIsHost] = useState(false);
+  const [role, setRole] = useState<"citizen" | "undercover" | "mrWhite" | null>(
+    null
+  );
+  const [word, setWord] = useState<string | null>(null);
+  const [ackSent, setAckSent] = useState(false);
 
-  const currentPlayer = players[currentPlayerIndex];
-  const isLastPlayer = currentPlayerIndex === players.length - 1;
+  useEffect(() => {
+    const onYouAre = (payload: any) => {
+      setIsHost(!!payload?.isHost);
+    };
 
-  const handleShowWord = () => {
-    setShowWord(true);
-    onWordSeen(currentPlayer.id);
-    setWordSeenCount((prev) => prev + 1);
+    const onWordAssigned = (payload: any) => {
+      if (payload?.role) {
+        setRole(payload.role);
+        setWord(payload.word ?? null);
+        setIsLoading(false);
+      }
+    };
+
+    const onRoundStarted = () => {
+      onNextPhase();
+    };
+
+    const onGameStarted = () => {
+      // Cada cliente pide su palabra al iniciar
+      socket.emit("player:request_word");
+    };
+
+    const onError = (payload: any) => {
+      console.error("Error en distribución:", payload);
+    };
+
+    socket.on("server:you_are", onYouAre);
+    socket.on("server:word_assigned", onWordAssigned);
+    socket.on("server:round_started", onRoundStarted);
+    socket.on("server:game_started", onGameStarted);
+    socket.on("server:error", onError);
+
+    // Al montar, por si llegamos tarde, pedimos la palabra
+    socket.emit("player:request_word");
+
+    return () => {
+      socket.off("server:you_are", onYouAre);
+      socket.off("server:word_assigned", onWordAssigned);
+      socket.off("server:round_started", onRoundStarted);
+      socket.off("server:game_started", onGameStarted);
+      socket.off("server:error", onError);
+    };
+  }, [socket, onNextPhase]);
+
+  const handleAcknowledge = () => {
+    if (ackSent) return;
+    setAckSent(true);
+    socket.emit("player:ack_word_seen");
   };
 
-  const handleNextPlayer = () => {
-    if (isLastPlayer) {
-      // Todos han visto su palabra, ir a la siguiente fase
-      onStartClues();
-    } else {
-      // Pasar al siguiente jugador
-      setCurrentPlayerIndex((prev) => prev + 1);
-      setShowWord(false);
-    }
-  };
-
-  const getRoleDisplay = (role: string) => {
+  const getRoleInfo = () => {
     switch (role) {
       case "citizen":
         return {
-          text: "Ciudadano",
+          title: "Ciudadano",
           color: "text-blue-400",
-          bgColor: "bg-blue-600",
+          bg: "bg-blue-600/20",
         };
       case "undercover":
         return {
-          text: "Undercover",
+          title: "Undercover",
           color: "text-red-400",
-          bgColor: "bg-red-600",
+          bg: "bg-red-600/20",
         };
       case "mrWhite":
         return {
-          text: "Mr. White",
+          title: "Mr. White",
           color: "text-yellow-400",
-          bgColor: "bg-yellow-600",
+          bg: "bg-yellow-600/20",
         };
       default:
         return {
-          text: "Desconocido",
+          title: "Desconocido",
           color: "text-gray-400",
-          bgColor: "bg-gray-600",
+          bg: "bg-gray-600/20",
         };
     }
   };
 
-  const roleInfo = getRoleDisplay(currentPlayer.role);
+  if (isLoading || role === null) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-8 flex items-center justify-center">
+        <div className="text-center text-white">
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white mx-auto mb-4"></div>
+          <p className="text-xl">Cargando información del juego...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const info = getRoleInfo();
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 p-8">
-      <div className="max-w-4xl mx-auto">
-        {/* Header */}
+      <div className="max-w-xl mx-auto">
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-white mb-2">
-            Reparto de Palabras
-          </h1>
-          <p className="text-gray-300">
-            Pasa el dispositivo al {currentPlayer.name}
-          </p>
-          <div className="mt-4 text-sm text-gray-400">
-            {wordSeenCount} de {players.length} jugadores han visto su palabra
+          <h1 className="text-4xl font-bold text-white mb-2">Tu rol</h1>
+          <div
+            className={`inline-block px-4 py-2 rounded-full ${info.bg} text-white font-semibold mb-4`}
+          >
+            {info.title}
           </div>
+          {role !== "mrWhite" && (
+            <p className="text-gray-300 text-lg">Tu palabra es:</p>
+          )}
         </div>
 
-        {/* Tarjeta del jugador actual */}
-        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-8 shadow-xl mb-8">
-          <div className="text-center">
-            {/* Avatar del jugador */}
-            <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full mx-auto mb-6 flex items-center justify-center text-3xl font-bold text-white">
-              {currentPlayer.id}
+        <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-8 shadow-xl mb-8 text-center">
+          {role === "mrWhite" ? (
+            <div className="text-yellow-200">
+              <p className="text-2xl font-bold mb-2">¡Eres Mr. White!</p>
+              <p>No tienes palabra. Improvisa y confunde a los demás.</p>
             </div>
-
-            {/* Nombre del jugador */}
-            <h2 className="text-3xl font-bold text-white mb-4">
-              {currentPlayer.name}
-            </h2>
-
-            {/* Rol del jugador */}
-            <div
-              className={`inline-block px-4 py-2 rounded-full ${roleInfo.bgColor} text-white font-semibold mb-6`}
-            >
-              {roleInfo.text}
-            </div>
-
-            {/* Botón para mostrar palabra */}
-            {!showWord ? (
-              <button
-                onClick={handleShowWord}
-                className="bg-green-600 hover:bg-green-700 text-white font-semibold py-4 px-8 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg hover:shadow-xl text-xl"
-              >
-                👁️ Toca para descubrir tu palabra
-              </button>
-            ) : (
-              <div className="space-y-6">
-                {/* Palabra o mensaje */}
-                {currentPlayer.role === "mrWhite" ? (
-                  <div className="bg-yellow-600/20 border border-yellow-400/30 rounded-lg p-6">
-                    <p className="text-2xl font-bold text-yellow-400 mb-2">
-                      ¡Eres Mr. White!
-                    </p>
-                    <p className="text-yellow-200 text-lg">
-                      No tienes palabra. ¡Improvisa y confunde a los demás!
-                    </p>
-                  </div>
-                ) : (
-                  <div className="bg-blue-600/20 border border-blue-400/30 rounded-lg p-6">
-                    <p className="text-2xl font-bold text-blue-400 mb-2">
-                      Tu palabra es:
-                    </p>
-                    <p className="text-6xl font-bold text-white mb-2">
-                      {currentPlayer.word}
-                    </p>
-                    <p className="text-blue-200 text-lg">
-                      {currentPlayer.role === "citizen"
-                        ? "Comparte esta palabra con los otros ciudadanos"
-                        : "No dejes que descubran tu palabra real"}
-                    </p>
-                  </div>
-                )}
-
-                {/* Botón para continuar */}
-                <button
-                  onClick={handleNextPlayer}
-                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95"
-                >
-                  {isLastPlayer
-                    ? "🚀 Comenzar Ronda 1"
-                    : "→ Pasar al siguiente jugador"}
-                </button>
-              </div>
-            )}
-          </div>
+          ) : (
+            <p className="text-6xl font-bold text-white mb-2">{word}</p>
+          )}
         </div>
 
-        {/* Lista de jugadores */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {players.map((player, index) => (
-            <div
-              key={player.id}
-              className={`p-4 rounded-lg border-2 transition-all duration-200 ${
-                index === currentPlayerIndex
-                  ? "border-blue-400 bg-blue-600/20"
-                  : index < currentPlayerIndex
-                  ? "border-green-400 bg-green-600/20"
-                  : "border-gray-600 bg-gray-600/20"
-              }`}
-            >
-              <div className="text-center">
-                <div
-                  className={`w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center text-lg font-bold ${
-                    index === currentPlayerIndex
-                      ? "bg-blue-600 text-white"
-                      : index < currentPlayerIndex
-                      ? "bg-green-600 text-white"
-                      : "bg-gray-600 text-gray-300"
-                  }`}
-                >
-                  {player.id}
-                </div>
-                <div className="text-sm font-semibold text-white mb-1">
-                  {player.name}
-                </div>
-                <div className="text-xs text-gray-400">
-                  {index === currentPlayerIndex
-                    ? "En turno"
-                    : index < currentPlayerIndex
-                    ? "Completado"
-                    : "Pendiente"}
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="text-center">
+          <button
+            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-8 rounded-lg transition-all duration-200"
+            onClick={handleAcknowledge}
+            disabled={ackSent}
+          >
+            {ackSent ? "Esperando a los demás..." : "He visto mi palabra"}
+          </button>
+          {isHost && (
+            <p className="text-gray-300 text-sm mt-3">
+              El host avanzará automáticamente cuando todos confirmen.
+            </p>
+          )}
         </div>
       </div>
     </div>
