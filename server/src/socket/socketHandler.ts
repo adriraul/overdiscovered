@@ -646,6 +646,21 @@ export function setupSocketHandlers(
 
         // Si el juego está en fase de pistas, enviar el orden
         if (room.gameState.gameStatus === "clues") {
+          // Primero, enviar la identidad del jugador
+          const currentPlayer = room.gameState.players.find(
+            (p) => p.id === playerInfo.playerId
+          );
+          if (currentPlayer) {
+            socket.emit("server:you_are", {
+              playerId: currentPlayer.id,
+              isHost: currentPlayer.isHost,
+              roomCode: room.code,
+            });
+            console.log(
+              `🔑 Re-enviando server:you_are a ${currentPlayer.name} (${currentPlayer.id})`
+            );
+          }
+
           // Verificar si ya existe un orden de jugadores
           if (room.gameState.players.some((p) => p.order !== undefined)) {
             // Usar el orden existente
@@ -712,6 +727,21 @@ export function setupSocketHandlers(
 
             // Inicializar turno actual
             room.gameState.currentTurn = 1;
+
+            // Enviar identidad del jugador antes del round_started
+            const currentPlayer = room.gameState.players.find(
+              (p) => p.id === playerInfo.playerId
+            );
+            if (currentPlayer) {
+              socket.emit("server:you_are", {
+                playerId: currentPlayer.id,
+                isHost: currentPlayer.isHost,
+                roomCode: room.code,
+              });
+              console.log(
+                `🔑 Re-enviando server:you_are a ${currentPlayer.name} (${currentPlayer.id})`
+              );
+            }
 
             socket.emit("server:round_started", {
               round: room.gameState.currentRound,
