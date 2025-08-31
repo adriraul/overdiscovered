@@ -20,6 +20,7 @@ export interface Player {
   lastSeen: Date;
   wordSeen: boolean;
   order?: number; // Añadir orden del turno
+  isAlive: boolean; // Si el jugador está vivo o eliminado
 }
 
 export interface GameConfig {
@@ -46,6 +47,7 @@ export interface GameState {
     | "wordDistribution"
     | "clues"
     | "voting"
+    | "tiebreak"
     | "elimination"
     | "gameOver";
   currentPhase:
@@ -53,6 +55,7 @@ export interface GameState {
     | "wordDistribution"
     | "clues"
     | "voting"
+    | "tiebreak"
     | "elimination"
     | "gameOver";
   currentRound: number;
@@ -63,6 +66,11 @@ export interface GameState {
   startedAt?: Date | undefined; // Hacer explícitamente opcional
   endedAt?: Date | undefined; // Hacer explícitamente opcional
   currentTurn?: number; // Añadir turno actual
+  votes?: Vote[]; // Votos de la ronda actual
+  lastEliminatedPlayer?: Player; // Último jugador eliminado
+  gameOverReason?: string; // Razón del fin del juego
+  gameDuration?: number; // Duración del juego en segundos
+  tiedPlayers?: Player[]; // Jugadores empatados en caso de empate
 }
 
 export type GamePhase =
@@ -76,8 +84,10 @@ export type GamePhase =
 
 export interface Vote {
   voterId: string;
+  voterName: string;
   targetId: string;
-  timestamp: Date;
+  targetName: string;
+  timestamp?: Date;
 }
 
 export interface Hint {

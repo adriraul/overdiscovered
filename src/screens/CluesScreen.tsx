@@ -21,7 +21,7 @@ const CluesScreen: React.FC<CluesScreenProps> = ({ onNextPhase }) => {
   const currentPlayer = playerOrder.find((p) => p.order === currentTurn);
   const isLastTurn = currentTurn === playerOrder.length;
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
-  const [isHost, setIsHost] = useState(false);
+  // const [isHost, setIsHost] = useState(false); // No se usa en esta pantalla
 
   useEffect(() => {
     console.log("🚀 CluesScreen: Componente montado, configurando listeners");
@@ -29,7 +29,7 @@ const CluesScreen: React.FC<CluesScreenProps> = ({ onNextPhase }) => {
     const onYouAre = (payload: any) => {
       console.log("🔑 CluesScreen: Identidad recibida:", payload);
       setMyPlayerId(payload?.playerId || null);
-      setIsHost(!!payload?.isHost);
+      // setIsHost(!!payload?.isHost); // No se usa en esta pantalla
     };
 
     const onRoundStarted = (payload: any) => {
@@ -89,7 +89,7 @@ const CluesScreen: React.FC<CluesScreenProps> = ({ onNextPhase }) => {
   };
 
   // Verificar si el jugador actual puede pasar al siguiente turno
-  const canAdvanceTurn = currentPlayer && myPlayerId === currentPlayer.playerId;
+  // const canAdvanceTurn = currentPlayer && myPlayerId === currentPlayer.playerId; // No se usa
 
   if (isLoading || playerOrder.length === 0) {
     return (
@@ -212,34 +212,19 @@ const CluesScreen: React.FC<CluesScreenProps> = ({ onNextPhase }) => {
                   para que dé su pista
                 </p>
 
-                {canAdvanceTurn ? (
-                  <div className="text-yellow-300">
-                    <p className="mb-2">
-                      Como host, puedes pasar al siguiente turno cuando{" "}
-                      {currentPlayer.playerName} termine
+                <div className="text-gray-400">
+                  {isLastTurn ? (
+                    <p>
+                      Esperando a que {currentPlayer.playerName} complete su
+                      turno...
                     </p>
-                    <button
-                      className="bg-yellow-600 hover:bg-yellow-700 text-white font-semibold py-2 px-6 rounded-lg transition-all duration-200"
-                      onClick={handleNextTurn}
-                    >
-                      → Siguiente Turno (Host)
-                    </button>
-                  </div>
-                ) : (
-                  <div className="text-gray-400">
-                    {isLastTurn ? (
-                      <p>
-                        Esperando a que {currentPlayer.playerName} complete su
-                        turno...
-                      </p>
-                    ) : (
-                      <p>
-                        Esperando a que {currentPlayer.playerName} complete su
-                        turno...
-                      </p>
-                    )}
-                  </div>
-                )}
+                  ) : (
+                    <p>
+                      Esperando a que {currentPlayer.playerName} complete su
+                      turno...
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 

@@ -37,6 +37,7 @@ export class RoomManager {
       isConnected: false,
       lastSeen: new Date(),
       wordSeen: false,
+      isAlive: true, // El host está vivo por defecto
     };
 
     const defaultConfig: GameConfig = {
@@ -133,6 +134,7 @@ export class RoomManager {
       isConnected: true,
       lastSeen: new Date(),
       wordSeen: false,
+      isAlive: true, // El jugador está vivo por defecto
     };
 
     room.gameState.players.push(player);
@@ -356,6 +358,12 @@ export class RoomManager {
 
   private assignRoles(room: Room, config: GameConfig): void {
     const players = [...room.gameState.players];
+
+    // Asegurar que todos los jugadores estén vivos al inicio del juego
+    players.forEach((player) => {
+      player.isAlive = true;
+    });
+
     const shuffled = players.sort(() => Math.random() - 0.5);
 
     let undercoverAssigned = 0;

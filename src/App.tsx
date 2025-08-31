@@ -5,6 +5,7 @@ import GameSetupScreen from "./screens/GameSetupScreen";
 import WordDistributionScreen from "./screens/WordDistributionScreen";
 import CluesScreen from "./screens/CluesScreen";
 import VotingScreen from "./screens/VotingScreen";
+import EliminationScreen from "./screens/EliminationScreen";
 import GameOverScreen from "./screens/GameOverScreen";
 import LobbyScreen from "./screens/LobbyScreen";
 import RoomWaitingScreen from "./screens/RoomWaitingScreen";
@@ -18,19 +19,13 @@ type GameScreen =
   | "wordDistribution"
   | "clues"
   | "voting"
+  | "elimination"
   | "gameOver";
 
 function App() {
   const [currentScreen, setCurrentScreen] = useState<GameScreen>("home");
   const [roomCode, setRoomCode] = useState<string>("");
-  const {
-    gameState,
-    gameConfig,
-    startGame,
-    eliminatePlayer,
-    resetGame,
-    updateConfig,
-  } = useGame();
+  const { gameConfig, startGame, resetGame, updateConfig } = useGame();
 
   const handleStartGame = () => {
     setCurrentScreen("lobby");
@@ -73,25 +68,7 @@ function App() {
     setRoomCode("");
   };
 
-  const handleVotingComplete = (playerId: number) => {
-    eliminatePlayer(playerId);
-
-    if (gameState.winner) {
-      setCurrentScreen("gameOver");
-    } else {
-      setCurrentScreen("clues");
-    }
-  };
-
-  const handlePlayAgain = () => {
-    startGame();
-    setCurrentScreen("wordDistribution");
-  };
-
-  const handleNewGame = () => {
-    resetGame();
-    setCurrentScreen("setup");
-  };
+  // Funciones removidas ya que no se usan en el nuevo flujo
 
   const renderScreen = () => {
     switch (currentScreen) {
@@ -138,20 +115,23 @@ function App() {
         return <CluesScreen onNextPhase={() => setCurrentScreen("voting")} />;
       case "voting":
         return (
-          <VotingScreen
-            players={gameState.players}
-            currentRound={gameState.currentRound}
-            onEliminatePlayer={handleVotingComplete}
+          <VotingScreen 
+            onNextPhase={() => setCurrentScreen("elimination")}
+            onGameOver={() => setCurrentScreen("gameOver")}
+          />
+        );
+      case "elimination":
+        return (
+          <EliminationScreen
+            onNextPhase={() => setCurrentScreen("voting")}
+            onGameOver={() => setCurrentScreen("gameOver")}
           />
         );
       case "gameOver":
         return (
           <GameOverScreen
-            players={gameState.players}
-            wordPair={gameState.selectedWordPair!}
-            winner={gameState.winner!}
-            onPlayAgain={handlePlayAgain}
-            onNewGame={handleNewGame}
+            onNewGame={() => setCurrentScreen("lobby")}
+            onBackToLobby={() => setCurrentScreen("lobby")}
           />
         );
       default:
