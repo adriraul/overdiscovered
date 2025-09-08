@@ -1,200 +1,123 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { getSocket } from "../services/socket";
+import React, { useState } from "react";
+import GameLayout from "../components/GameLayout";
+import Button from "../components/Button";
+import Input from "../components/Input";
+import Card from "../components/Card";
 
 interface LobbyScreenProps {
   onBack: () => void;
-  onRoomCreated: (roomCode: string) => void;
-  onJoinSuccess: (roomCode: string) => void;
+  onRoomCreated: (code: string) => void;
+  onJoinSuccess: (code: string) => void;
 }
 
 const LobbyScreen: React.FC<LobbyScreenProps> = ({
   onBack,
-  onRoomCreated: onRoomCreatedProp,
+  onRoomCreated,
   onJoinSuccess,
 }) => {
-  const socket = useMemo(() => getSocket(), []);
-  const [isConnected, setIsConnected] = useState(false);
-  const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [joinRoomCode, setJoinRoomCode] = useState("");
-  const [joinPlayerName, setJoinPlayerName] = useState("");
-  const [isJoining, setIsJoining] = useState(false);
-  const [joinError, setJoinError] = useState("");
-
-  // Generar nombre automático
-  const generatePlayerName = () => {
-    const names = ["Alice", "Bob", "Charlie", "Diana", "Eve", "Frank", "Grace", "Henry", "Ivy", "Jack"];
-    const randomName = names[Math.floor(Math.random() * names.length)];
-    const number = Math.floor(Math.random() * 100);
-    return `${randomName}${number}`;
-  };
-
-  useEffect(() => {
-    // Verificar conexión del socket
-    const checkConnection = () => {
-      const connected = socket.connected;
-      setIsConnected(connected);
-      console.log("Socket conectado:", connected);
-    };
-
-    checkConnection();
-
-    socket.on("connect", () => {
-      console.log("Socket conectado!");
-      setIsConnected(true);
-    });
-
-    socket.on("disconnect", () => {
-      console.log("Socket desconectado!");
-      setIsConnected(false);
-    });
-
-    const onRoomCreatedEvent = (payload: any) => {
-      console.log("Sala creada:", payload);
-      console.log("Llamando a onRoomCreatedProp con:", payload?.room?.code);
-      setIsCreating(false);
-      if (payload?.room?.code) {
-        console.log("Ejecutando onRoomCreatedProp...");
-        onRoomCreatedProp(payload.room.code);
-      } else {
-        console.error("Payload no tiene room.code:", payload);
-      }
-    };
-
-    const onPlayerJoined = (payload: any) => {
-      console.log("server:player_joined recibido, room:", payload.room.code);
-      setIsJoining(false);
-      setJoinRoomCode("");
-      setJoinPlayerName("");
-      if (payload.room && payload.room.code) {
-        onJoinSuccess(payload.room.code);
-      }
-    };
-
-    const onError = (payload: any) => {
-      console.error("Error del servidor:", payload);
-      const msg = payload?.message || "Error desconocido";
-      if (payload?.code === "INTERNAL_ERROR") {
-        setCreateError(msg);
-        setIsCreating(false);
-      } else {
-        setJoinError(msg);
-        setIsJoining(false);
-      }
-    };
-
-    socket.on("server:room_created", onRoomCreatedEvent);
-    socket.on("server:player_joined", onPlayerJoined);
-    socket.on("server:error", onError);
-
-    return () => {
-      socket.off("connect", checkConnection);
-      socket.off("disconnect", checkConnection);
-      socket.off("server:room_created", onRoomCreatedEvent);
-      socket.off("server:player_joined", onPlayerJoined);
-      socket.off("server:error", onError);
-    };
-  }, [socket, onRoomCreatedProp, onJoinSuccess]);
+  const [activeTab, setActiveTab] = useState<"create" | "join">("create");
+  const [roomCode, setRoomCode] = useState("");
 
   const handleCreateRoom = () => {
-    console.log("Intentando crear sala...");
-    console.log("Socket conectado:", socket.connected);
-
-    if (!socket.connected) {
-      setCreateError("No hay conexión con el servidor");
-      return;
-    }
-
-    setIsCreating(true);
-    setCreateError(null);
-
-    const roomData = {
-      maxPlayers: 10,
-      isPublic: true,
-      name: "Sala",
-    };
-
-    console.log("Enviando datos:", roomData);
-    socket.emit("host:create_room", roomData);
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    onRoomCreated(code);
   };
 
   const handleJoinRoom = () => {
-    if (!joinRoomCode.trim()) {
-      setJoinError("Introduce el código de la sala");
-      return;
+    if (roomCode.trim()) {
+      onJoinSuccess(roomCode.trim());
     }
-
-    const playerName = joinPlayerName.trim() || generatePlayerName();
-    setIsJoining(true);
-    setJoinError("");
-
-    console.log("Intentando unirse a sala:", joinRoomCode, "como:", playerName);
-    socket.emit("player:join_room", {
-      roomCode: joinRoomCode.trim(),
-      playerName: playerName,
-    });
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-white">
-      <div className="card max-w-xl w-full">
-        <h2 className="text-3xl font-bold mb-6">Lobby</h2>
-
-        {/* Estado de conexión */}
-        <div
-          className={`mb-4 p-2 rounded text-center ${
-            isConnected
-              ? "bg-green-500/20 text-green-300"
-              : "bg-red-500/20 text-red-300"
+    <GameLayout
+      title="🏠 Lobby"
+      subtitle="Crea o únete a una partida"
+      showBackButton
+      onBack={onBack}
+      maxWidth="2xl"
+    >
+      {/* Pestañas */}
+      <div className="flex bg-white rounded-lg p-1 mb-8 shadow-md">
+        <button
+          onClick={() => setActiveTab("create")}
+          className={`flex-1 py-3 px-6 rounded-md font-semibold transition-all ${
+            activeTab === "create"
+              ? "bg-primary text-white shadow-md"
+              : "text-gray-600 hover:text-primary"
           }`}
         >
-          {isConnected
-            ? "🟢 Conectado al servidor"
-            : "🔴 Desconectado del servidor"}
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-6">
-          <div className="p-4 rounded-lg bg-white/5">
-            <h3 className="text-xl font-semibold mb-3">Crear sala</h3>
-            <button
-              className="btn-primary w-full"
-              onClick={handleCreateRoom}
-              disabled={isCreating || !isConnected}
-            >
-              {isCreating ? "Creando..." : "Crear sala pública"}
-            </button>
-            {createError && <p className="mt-3 text-red-300">{createError}</p>}
-          </div>
-
-          <div className="p-4 rounded-lg bg-white/5">
-            <h3 className="text-xl font-semibold mb-3">Unirse a sala</h3>
-            <input
-              className="w-full mb-2 p-3 rounded bg-white/10 border border-white/10 focus:outline-none"
-              placeholder="Código de sala (F7QKZG)"
-              value={joinRoomCode}
-              onChange={(e) => setJoinRoomCode(e.target.value)}
-            />
-            <input
-              className="w-full mb-3 p-3 rounded bg-white/10 border border-white/10 focus:outline-none"
-              placeholder="Tu nombre"
-              value={joinPlayerName}
-              onChange={(e) => setJoinPlayerName(e.target.value)}
-            />
-            <button className="btn-secondary w-full" onClick={handleJoinRoom} disabled={isJoining}>
-              {isJoining ? "Uniéndose..." : "Unirse a Sala"}
-            </button>
-            {joinError && <p className="mt-3 text-red-300">{joinError}</p>}
-          </div>
-        </div>
-
+          🚀 Crear Partida
+        </button>
         <button
-          className="mt-6 text-gray-300 hover:text-white"
-          onClick={onBack}
+          onClick={() => setActiveTab("join")}
+          className={`flex-1 py-3 px-6 rounded-md font-semibold transition-all ${
+            activeTab === "join"
+              ? "bg-primary text-white shadow-md"
+              : "text-gray-600 hover:text-primary"
+          }`}
         >
-          Volver
+          🔗 Unirse a Partida
         </button>
       </div>
-    </div>
+
+      {/* Tab de Crear Partida */}
+      {activeTab === "create" && (
+        <div className="space-y-6">
+          <Card variant="elevated" className="p-8 text-center">
+            <div className="text-6xl mb-6">🚀</div>
+            <h3 className="text-2xl font-bold mb-4">Crear Nueva Partida</h3>
+            <p className="text-gray-600 mb-6">
+              Crea una partida y comparte el código con otros jugadores
+            </p>
+
+            <Button
+              variant="primary"
+              size="large"
+              fullWidth
+              onClick={handleCreateRoom}
+              className="text-xl py-4"
+            >
+              🚀 Crear Partida
+            </Button>
+          </Card>
+        </div>
+      )}
+
+      {/* Tab de Unirse a Partida */}
+      {activeTab === "join" && (
+        <div className="space-y-6">
+          <Card variant="elevated" className="p-8 text-center">
+            <div className="text-6xl mb-6">🔗</div>
+            <h3 className="text-2xl font-bold mb-4">
+              Unirse a una Partida Existente
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Introduce el código de la sala que te haya compartido el anfitrión
+            </p>
+
+            <Input
+              placeholder="Ej: ABC123"
+              value={roomCode}
+              onChange={setRoomCode}
+              maxLength={6}
+              className="mb-6 text-center text-2xl font-mono tracking-widest"
+            />
+
+            <Button
+              variant="secondary"
+              size="large"
+              fullWidth
+              onClick={handleJoinRoom}
+              disabled={!roomCode.trim()}
+              className="text-xl py-4"
+            >
+              🔗 Unirse a la Partida
+            </Button>
+          </Card>
+        </div>
+      )}
+    </GameLayout>
   );
 };
 

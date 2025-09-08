@@ -1,62 +1,132 @@
 import React from 'react';
+import GameLayout from '../components/GameLayout';
+import Button from '../components/Button';
+import Card from '../components/Card';
 
 interface HomeScreenProps {
   onStartGame: () => void;
+  onJoinGame: () => void;
   onShowRules: () => void;
-  onShowSettings: () => void;
 }
 
-const HomeScreen: React.FC<HomeScreenProps> = ({ onStartGame, onShowRules, onShowSettings }) => {
+const HomeScreen: React.FC<HomeScreenProps> = ({
+  onStartGame,
+  onJoinGame,
+  onShowRules
+}) => {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      {/* Logo y título principal */}
-      <div className="text-center mb-16 animate-fade-in">
-        <div className="mb-8">
-          <h1 className="text-6xl md:text-8xl font-bold text-white mb-4 drop-shadow-[0_0_10px_rgba(255,255,255,0.5)]">
-            UNDERCOVER
-          </h1>
-          <div className="w-24 h-1 bg-gradient-to-r from-blue-400 to-purple-400 mx-auto rounded-full"></div>
+    <GameLayout
+      title="🎮 OVERDISCOVERED"
+      subtitle="¿Puedes descubrir quién está infiltrado entre los ciudadanos?"
+      maxWidth="xl"
+    >
+      {/* Hero Section */}
+      <Card variant="glass" className="text-center mb-8 p-8">
+        <div className="mb-6">
+          <div className="text-8xl mb-4 animate-bounce">🕵️</div>
+          <h2 className="text-3xl font-bold text-white mb-4">
+            El Juego de Deducción Social
+          </h2>
+          <p className="text-lg text-white/90 leading-relaxed">
+            Únete a una partida emocionante donde deberás usar tu ingenio para descubrir 
+            a los infiltrados o pasar desapercibido si eres uno de ellos.
+          </p>
         </div>
-        
-        <p className="text-xl md:text-2xl text-gray-300 max-w-2xl mx-auto leading-relaxed">
-          Descubre quién está infiltrado entre los ciudadanos. 
-          Da pistas, vota y elimina a los sospechosos antes de que sea demasiado tarde.
-        </p>
+      </Card>
+
+      {/* Características del juego */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <Card variant="elevated" className="text-center p-6 hover-lift">
+          <div className="text-4xl mb-4">👥</div>
+          <h3 className="text-xl font-bold mb-2">Multiplayer</h3>
+          <p className="text-gray-600">
+            Juega con 4-12 jugadores en tiempo real
+          </p>
+        </Card>
+
+        <Card variant="elevated" className="text-center p-6 hover-lift">
+          <div className="text-4xl mb-4">🎭</div>
+          <h3 className="text-xl font-bold mb-2">Roles Secretos</h3>
+          <p className="text-gray-600">
+            Ciudadanos, Undercover y Mr. White
+          </p>
+        </Card>
+
+        <Card variant="elevated" className="text-center p-6 hover-lift">
+          <div className="text-4xl mb-4">🧠</div>
+          <h3 className="text-xl font-bold mb-2">Estrategia</h3>
+          <p className="text-gray-600">
+            Deduce, engaña y sobrevive
+          </p>
+        </Card>
       </div>
 
-      {/* Botón principal de Jugar */}
-      <div className="mb-12 animate-slide-up">
-        <button
+      {/* Botones principales */}
+      <div className="space-y-4 mb-8">
+        <Button
+          variant="primary"
+          size="large"
+          fullWidth
           onClick={onStartGame}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-4 px-12 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 shadow-lg hover:shadow-xl text-2xl md:text-3xl animate-bounce-gentle"
+          className="text-xl py-4 animate-pulse"
         >
-          🎮 JUGAR
-        </button>
-      </div>
+          🚀 Crear Nueva Partida
+        </Button>
 
-      {/* Botones secundarios */}
-      <div className="flex flex-col sm:flex-row gap-4 animate-slide-up">
-        <button
+        <Button
+          variant="secondary"
+          size="large"
+          fullWidth
+          onClick={onJoinGame}
+          className="text-xl py-4"
+        >
+          🔗 Unirse a Partida
+        </Button>
+
+        <Button
+          variant="accent"
+          size="large"
+          fullWidth
           onClick={onShowRules}
-          className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 flex items-center gap-2"
+          className="text-xl py-4"
         >
-          📖 Reglas
-        </button>
-        <button
-          onClick={onShowSettings}
-          className="bg-gray-600 hover:bg-gray-700 text-white font-semibold py-3 px-6 rounded-lg transition-all duration-200 transform hover:scale-105 active:scale-95 flex items-center gap-2"
-        >
-          ⚙️ Ajustes
-        </button>
+          📖 Ver Reglas del Juego
+        </Button>
       </div>
 
-      {/* Información adicional */}
-      <div className="mt-16 text-center text-gray-400 animate-fade-in">
+      {/* Estadísticas del juego */}
+      <Card variant="outlined" className="text-center p-6">
+        <h3 className="text-xl font-bold mb-4">🎯 Estadísticas del Juego</h3>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="text-center">
+            <div className="text-2xl font-bold text-primary">4-12</div>
+            <div className="text-sm text-gray-600">Jugadores</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-secondary">3</div>
+            <div className="text-sm text-gray-600">Roles</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-accent">∞</div>
+            <div className="text-sm text-gray-600">Palabras</div>
+          </div>
+          <div className="text-center">
+            <div className="text-2xl font-bold text-success">15-30</div>
+            <div className="text-sm text-gray-600">Minutos</div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Footer */}
+      <div className="text-center mt-8 text-gray-500">
         <p className="text-sm">
-          Para 4-20 jugadores • 15-30 minutos • Edad 12+
+          Desarrollado con ❤️ usando React, TypeScript y WebSockets
+        </p>
+        <p className="text-xs mt-2">
+          Un juego de deducción social inspirado en "Undercover" y "Spyfall"
         </p>
       </div>
-    </div>
+    </GameLayout>
   );
 };
 

@@ -13,6 +13,7 @@ export interface Player {
   word?: string;
   isAlive: boolean;
   isEliminated: boolean;
+  isHost: boolean;
 }
 
 export interface GameConfig {

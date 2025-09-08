@@ -1,17 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { getSocket } from "../services/socket";
+import React, { useState } from "react";
+import GameLayout from "../components/GameLayout";
+import Button from "../components/Button";
+import Card from "../components/Card";
 
 interface RoomWaitingScreenProps {
   roomCode: string;
   onBack: () => void;
-  onGameStarted: () => void; // Añadir prop para navegar cuando inicie el juego
-}
-
-interface Player {
-  id: string;
-  name: string;
-  isHost: boolean;
-  isConnected: boolean;
+  onGameStarted: () => void;
 }
 
 const RoomWaitingScreen: React.FC<RoomWaitingScreenProps> = ({
@@ -19,179 +14,106 @@ const RoomWaitingScreen: React.FC<RoomWaitingScreenProps> = ({
   onBack,
   onGameStarted,
 }) => {
-  const socket = useMemo(() => getSocket(), []);
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [isStarting, setIsStarting] = useState(false);
-  const [iAmHost, setIAmHost] = useState(false);
+  const [players] = useState([
+    { id: 1, name: "Host", isHost: true },
+    { id: 2, name: "Jugador 2", isHost: false },
+    { id: 3, name: "Jugador 3", isHost: false },
+  ]);
 
-  useEffect(() => {
-    console.log("🚀 RoomWaitingScreen: Componente montado, configurando listeners");
-    
-    // Solicitar la lista actual de jugadores al entrar
-    socket.emit("player:request_players", { roomCode });
-
-    const onPlayerJoined = (payload: any) => {
-      console.log("Jugador se unió:", payload);
-      if (
-        payload.room &&
-        payload.room.gameState &&
-        payload.room.gameState.players
-      ) {
-        setPlayers(payload.room.gameState.players);
-      }
-    };
-
-    const onPlayerLeft = (payload: any) => {
-      console.log("Jugador se fue:", payload);
-      if (
-        payload.room &&
-        payload.room.gameState &&
-        payload.room.gameState.players
-      ) {
-        setPlayers(payload.room.gameState.players);
-      }
-    };
-
-    const onPlayersList = (payload: any) => {
-      console.log("Lista de jugadores recibida:", payload);
-      if (payload.players) {
-        setPlayers(payload.players);
-      }
-    };
-
-    const onYouAre = (payload: any) => {
-      console.log("🔑 RoomWaitingScreen: Identidad recibida:", payload);
-      console.log("🔑 RoomWaitingScreen: isHost será:", !!payload?.isHost);
-      setIAmHost(!!payload?.isHost);
-    };
-
-    const handleGameStarted = (payload: any) => {
-      console.log("¡Juego iniciado!", payload);
-      setIsStarting(false);
-      onGameStarted(); // Navegar a la siguiente pantalla
-    };
-
-    const onError = (payload: any) => {
-      console.error("Error en sala:", payload);
-      setIsStarting(false);
-    };
-
-    socket.on("server:player_joined", onPlayerJoined);
-    socket.on("server:player_left", onPlayerLeft);
-    socket.on("server:players_list", onPlayersList);
-    socket.on("server:you_are", onYouAre);
-    socket.on("server:game_started", handleGameStarted);
-    socket.on("server:error", onError);
-
-    return () => {
-      socket.off("server:player_joined", onPlayerJoined);
-      socket.off("server:player_left", onPlayerLeft);
-      socket.off("server:players_list", onPlayersList);
-      socket.off("server:you_are", onYouAre);
-      socket.off("server:game_started", handleGameStarted);
-      socket.off("server:error", onError);
-    };
-  }, [socket, roomCode, onGameStarted]);
-
-  const handleStartGame = () => {
-    setIsStarting(true);
-    socket.emit("host:start_game");
+  const handleCopyCode = () => {
+    navigator.clipboard.writeText(roomCode);
   };
 
-  const canStartGame = iAmHost && players.length >= 4;
-
-  // Debug logs
-  console.log("RoomWaitingScreen - Debug:", {
-    iAmHost,
-    playersLength: players.length,
-    canStartGame,
-    players: players.map(p => ({ name: p.name, isHost: p.isHost }))
-  });
-
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8 text-white">
-      <div className="card max-w-2xl w-full">
-        <div className="text-center mb-8">
-          <h2 className="text-3xl font-bold mb-4">Sala de Espera</h2>
-          <div className="bg-white/10 p-4 rounded-lg">
-            <p className="text-lg mb-2">Código de la sala:</p>
-            <p className="text-4xl font-mono text-green-400 font-bold">
-              {roomCode}
-            </p>
-            <p className="text-sm text-gray-300 mt-2">
-              Comparte este código con otros jugadores
-            </p>
-          </div>
+    <GameLayout
+      title="⏳ Sala de Espera"
+      subtitle="Esperando a que todos se unan"
+      showBackButton
+      onBack={onBack}
+      maxWidth="2xl"
+    >
+      {/* Código de la sala */}
+      <Card variant="elevated" className="text-center mb-6 p-8">
+        <div className="text-6xl mb-4">🔑</div>
+        <h2 className="text-2xl font-bold mb-4">Código de la Sala</h2>
+        <div className="text-4xl font-mono font-bold text-primary mb-4 tracking-widest">
+          {roomCode}
         </div>
+        <p className="text-gray-600 mb-4">
+          Comparte este código con otros jugadores para que se unan
+        </p>
+        <Button
+          variant="outline"
+          size="large"
+          onClick={handleCopyCode}
+          className="text-lg py-3"
+        >
+          📋 Copiar Código
+        </Button>
+      </Card>
 
-        <div className="mb-8">
-          <h3 className="text-xl font-semibold mb-4">
-            Jugadores ({players.length})
-          </h3>
-          <div className="space-y-2">
-            {players.length === 0 ? (
-              <p className="text-gray-400 text-center py-4">
-                Cargando jugadores...
-              </p>
-            ) : (
-              players.map((player) => (
+      {/* Lista de jugadores */}
+      <Card variant="elevated" className="mb-6 p-6">
+        <h3 className="text-xl font-bold mb-4 flex items-center gap-2">
+          👥 Jugadores ({players.length}/4)
+        </h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {players.map((player) => (
+            <div
+              key={player.id}
+              className={`p-4 rounded-lg border-2 transition-all ${
+                player.isHost
+                  ? "border-primary bg-primary/10"
+                  : "border-light-gray bg-light"
+              }`}
+            >
+              <div className="text-center">
                 <div
-                  key={player.id}
-                  className={`flex items-center justify-between p-3 rounded-lg ${
+                  className={`w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center text-2xl font-bold ${
                     player.isHost
-                      ? "bg-blue-500/20 border border-blue-400"
-                      : "bg-white/5"
+                      ? "bg-primary text-white"
+                      : "bg-light-gray text-gray-500"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-3 h-3 rounded-full ${
-                        player.isConnected ? "bg-green-400" : "bg-red-400"
-                      }`}
-                    ></span>
-                    <span
-                      className={
-                        player.isHost ? "font-semibold text-blue-300" : ""
-                      }
-                    >
-                      {player.name} {player.isHost && "(Host)"}
+                  {player.name.charAt(0).toUpperCase()}
+                </div>
+                <h4
+                  className={`font-semibold ${
+                    player.isHost ? "text-primary" : "text-gray-700"
+                  }`}
+                >
+                  {player.name}
+                </h4>
+                {player.isHost && (
+                  <div className="mt-2">
+                    <span className="inline-block px-2 py-1 text-xs font-medium bg-primary text-white rounded-full">
+                      🏠 HOST
                     </span>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
+      </Card>
 
-        <div className="flex gap-4 justify-center">
-          <button
-            className="btn-primary"
-            onClick={handleStartGame}
-            disabled={!canStartGame || isStarting}
-          >
-            {isStarting ? "Iniciando..." : "Iniciar Juego"}
-          </button>
-          <button className="btn-secondary" onClick={onBack}>
-            Volver al Lobby
-          </button>
-
-          {!iAmHost && (
-            <p className="text-center text-gray-300 mt-2 text-sm">
-              Solo el host puede iniciar la partida
-            </p>
-          )}
-        </div>
-
-        {!canStartGame && players.length > 0 && (
-          <p className="text-center text-yellow-300 mt-4">
-            {!iAmHost 
-              ? "Solo el host puede iniciar la partida"
-              : `Se necesitan al menos 4 jugadores para iniciar (actualmente: ${players.length})`
-            }
-          </p>
-        )}
+      {/* Botón de iniciar */}
+      <div className="text-center">
+        <Button
+          variant="primary"
+          size="large"
+          fullWidth
+          onClick={onGameStarted}
+          disabled={players.length < 2}
+          className="text-xl py-4"
+        >
+          🚀 Iniciar Juego
+        </Button>
+        <p className="text-sm text-gray-500 mt-2">
+          Necesitas al menos 2 jugadores para comenzar
+        </p>
       </div>
-    </div>
+    </GameLayout>
   );
 };
 
